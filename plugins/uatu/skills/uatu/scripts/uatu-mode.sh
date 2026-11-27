@@ -1,6 +1,6 @@
 #!/bin/bash
 # Prints this run's mode, a tab, and why: "pr<TAB><origin>" or "local<TAB><the one step to PR mode>".
-# UATU_MODE=local|pr overrides the pick; pr skips the checks, and a failing gh call later drops to local.
+# UATU_MODE=local|pr overrides the pick; pr skips the checks, and a failing gh/glab call later drops to local.
 # Usage: uatu-mode.sh [<uatu home>]
 
 set -uo pipefail
@@ -17,13 +17,18 @@ esac
 
 git -C "$dir" rev-parse --git-dir > /dev/null 2>&1 || local_mode "make $dir a git repo: git -C $dir init"
 origin=$(git -C "$dir" remote get-url origin 2>/dev/null) \
-  || local_mode "add a GitHub origin: git -C $dir remote add origin <url>"
-[[ $origin == *github* ]] || local_mode "origin $origin is not on GitHub"
-command -v gh > /dev/null || local_mode "install gh, then: gh auth login"
-gh auth status --hostname github.com > /dev/null 2>&1 || local_mode "sign in to gh: gh auth login"
+  || local_mode "add a GitHub or GitLab origin: git -C $dir remote add origin <url>"
+host=$(sed -E 's#^([a-z+]+://)?([^@/]*@)?([^:/]+).*#\3#' <<< "$origin")
+case $origin in
+  *github*) cli=gh; labels_cmd=(gh label list --search uatu --json name --jq '.[].name'); create="gh label create uatu" ;;
+  *gitlab*) cli=glab; labels_cmd=(glab label list --per-page 100 -F json --jq '.[].name'); create="glab label create --name uatu" ;;
+  *) local_mode "origin $origin is not on GitHub or GitLab" ;;
+esac
+command -v "$cli" > /dev/null || local_mode "install $cli, then: $cli auth login"
+"$cli" auth status --hostname "$host" > /dev/null 2>&1 || local_mode "sign in to $cli: $cli auth login"
 err=$(mktemp)
 trap 'rm -f "$err"' EXIT
-labels=$(cd "$dir" && gh label list --search uatu --json name --jq '.[].name' 2> "$err") \
-  || local_mode "gh label list failed: $(head -n 1 "$err")"
-grep -qx uatu <<< "$labels" || local_mode "create the label: (cd $dir && gh label create uatu)"
+labels=$(cd "$dir" && "${labels_cmd[@]}" 2> "$err") \
+  || local_mode "$cli label list failed: $(head -n 1 "$err")"
+grep -qx uatu <<< "$labels" || local_mode "create the label: (cd $dir && $create)"
 printf 'pr\t%s\n' "$origin"

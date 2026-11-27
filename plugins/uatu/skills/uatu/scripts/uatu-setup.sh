@@ -21,24 +21,44 @@ esac
 same_dir() { [[ $(cd "$1" 2>/dev/null && pwd -P) == $(cd "$2" 2>/dev/null && pwd -P) ]]; }
 rc_lines() { grep -n 'UATU_HOME' "${RC_FILES[@]}" 2>/dev/null | sed 's/^/        /'; }
 
-# Closed, unmerged uatu PRs become decline lines once; the PR number marks one as imported.
+on_gitlab() { [[ $(git -C "$1" remote get-url origin 2>/dev/null) == *gitlab* ]]; }
+
+# Rows of number, close date, title and the last comment, one per closed, unmerged uatu request.
+github_declines() { # <repo dir>
+  cd "$1" && gh pr list --state closed --label uatu --limit 1000 \
+    --json number,title,comments,mergedAt,closedAt --jq '.[] | select(.mergedAt == null)
+      | [.number, .closedAt[:10], .title,
+         (((.comments | last | .body) // "no reason given") | gsub("\\s+"; " "))] | @tsv'
+}
+gitlab_declines() { # <repo dir>
+  local mrs iid date title why
+  mrs=$(cd "$1" && glab mr list --closed --label uatu --per-page 100 -F json \
+    --jq '.[] | [.iid, .closed_at[:10], .title] | @tsv') || return 1
+  while IFS=$'\t' read -r iid date title; do
+    [[ -n $iid ]] || continue
+    why=$(cd "$1" && glab api "projects/:id/merge_requests/$iid/notes?sort=desc&per_page=100" \
+      | jq -r '([.[] | select(.system | not)][0].body // "no reason given") | gsub("\\s+"; " ")') || return 1
+    printf '%s\t%s\t%s\t%s\n' "$iid" "$date" "$title" "$why"
+  done <<< "$mrs"
+}
+
+# Closed, unmerged uatu requests become decline lines once; the request number marks one as imported.
 import_declines() { # <repo dir> <declined.md>
-  local rows n date title why added=0
+  local rows n date title why mark added=0
   [[ -e $2 ]] || cp "$SKILL_DIR/templates/declined.md" "$2"
-  if ! rows=$(cd "$1" && gh pr list --state closed --label uatu --limit 1000 \
-      --json number,title,comments,mergedAt,closedAt --jq '.[] | select(.mergedAt == null)
-        | [.number, .closedAt[:10], .title,
-           (((.comments | last | .body) // "no reason given") | gsub("\\s+"; " "))] | @tsv'); then
-    echo "fail    gh pr list failed — no declines imported"
-    return 1
+  if on_gitlab "$1"; then
+    rows=$(gitlab_declines "$1") || { echo "fail    glab mr list failed — no declines imported"; return 1; }
+  else
+    rows=$(github_declines "$1") || { echo "fail    gh pr list failed — no declines imported"; return 1; }
   fi
   while IFS=$'\t' read -r n date title why; do
     [[ -n $n ]] || continue
-    grep -qF "(uatu PR #$n)" "$2" && continue
-    printf -- '- %s · %s — %s (uatu PR #%s)\n' "$date" "$title" "$why" "$n" >> "$2"
+    if on_gitlab "$1"; then mark="uatu MR !$n"; else mark="uatu PR #$n"; fi
+    grep -qF "($mark)" "$2" && continue
+    printf -- '- %s · %s — %s (%s)\n' "$date" "$title" "$why" "$mark" >> "$2"
     added=$((added + 1))
   done <<< "$rows"
-  echo "done    imported $added closed uatu pull requests into $2"
+  echo "done    imported $added closed uatu requests into $2"
 }
 
 # Never overwrites: a report already there stays, declines and history rows are merged.
@@ -113,7 +133,11 @@ else
 fi
 check python3 "command -v python3" "install python3" "fail  "
 check jq "command -v jq" "install jq" "fail  "
-check gh "command -v gh" "only PR mode needs it" "optional"
+if on_gitlab "$UATU_HOME"; then
+  check glab "command -v glab" "only PR mode needs it" "optional"
+else
+  check gh "command -v gh" "only PR mode needs it" "optional"
+fi
 for v in UATU_LESSONS UATU_PAPERCUTS; do
   [[ -n ${!v:-} ]] && echo "ok      $v" || echo "optional  $v — unset"
 done
@@ -127,7 +151,12 @@ fi
 if [[ $mode == pr && ${UATU_MODE:-auto} == auto ]]; then
   echo "offer local  switch to local mode: imports each closed, unmerged uatu pull request into"
   echo "        uatu/declined.md once, and sets UATU_MODE=local in ~/.claude/settings.json."
-  if open=$(cd "$UATU_HOME" && gh pr list --label uatu --json number,title,url --jq '.[] | "        #\(.number) \(.title) \(.url)"' 2>/dev/null) && [[ -n $open ]]; then
+  if on_gitlab "$UATU_HOME"; then
+    open=$(cd "$UATU_HOME" && glab mr list --label uatu -F json --jq '.[] | "        !\(.iid) \(.title) \(.web_url)"' 2>/dev/null)
+  else
+    open=$(cd "$UATU_HOME" && gh pr list --label uatu --json number,title,url --jq '.[] | "        #\(.number) \(.title) \(.url)"' 2>/dev/null)
+  fi
+  if [[ -n $open ]]; then
     echo "        Merge or close these open uatu pull requests first:"
     printf '%s\n' "$open"
   fi

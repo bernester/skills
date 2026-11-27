@@ -16,9 +16,10 @@ It picks one of two modes on each run, and the report says which:
 
 - **Local mode**, the default. After the report, you answer each change: apply it, decline it
   with a reason, or defer it. uatu never commits.
-- **PR mode**, when `~/.claude` is a git repo with a GitHub `origin`, `gh` is signed in and a
-  `uatu` label exists. Each change becomes a pull request labelled `uatu`; merge it to accept,
-  close it with a reason to decline. uatu never merges.
+- **PR mode**, when `~/.claude` is a git repo with a GitHub or GitLab `origin`, `gh` or `glab`
+  is signed in and a `uatu` label exists. Each change becomes a pull request (a merge request
+  on GitLab) labelled `uatu`; merge it to accept, close it with a reason to decline. uatu
+  never merges.
 
 A declined change is not proposed again. Terms: [GLOSSARY.md](GLOSSARY.md).
 
@@ -65,7 +66,7 @@ parts you pick —
 
 ## Needs
 
-`python3`, `jq`, and macOS. PR mode also needs `gh`.
+`python3`, `jq`, and macOS. PR mode also needs `gh` on GitHub or `glab` on GitLab.
 
 ## What it runs
 

@@ -2,7 +2,7 @@
 name: uatu
 description: "Reports how the harness is actually used, what changed upstream in Claude Code, and whether policy still matches research/*.md, as at most seven proposed changes, each with its evidence and the exact edit; an edit lands only after the human approves it, here or by merging its pull request. Use for the weekly harness report, `/uatu <skill-dir>` to check one skill's craft, or `/uatu setup` to check the install."
 disable-model-invocation: true
-allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/uatu-digest.sh *), Bash(${CLAUDE_SKILL_DIR}/scripts/uatu-setup.sh *), Bash(git log *), Bash(find *), Bash(git fetch *), Bash(git worktree add *), Bash(git worktree remove *), Bash(git add *), Bash(git commit *), Bash(git push -u origin uatu/*), Bash(gh label list *), Bash(gh pr create *), Bash(gh pr list *)
+allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/uatu-digest.sh *), Bash(${CLAUDE_SKILL_DIR}/scripts/uatu-setup.sh *), Bash(git log *), Bash(find *), Bash(git fetch *), Bash(git worktree add *), Bash(git worktree remove *), Bash(git add *), Bash(git commit *), Bash(git push -u origin uatu/*), Bash(gh label list *), Bash(gh pr create *), Bash(gh pr list *), Bash(glab label list *), Bash(glab mr create *), Bash(glab mr list *), Bash(glab mr view *)
 ---
 
 The observer. It reads upstream Claude Code changes, how the harness is really used, and
@@ -16,13 +16,15 @@ that channel is skipped.
 
 The digest's **Mode** line names this run's mode:
 
-- **PR mode** — the home is a git repo with a GitHub `origin`, `gh` is signed in, and a `uatu`
-  label exists. Each edit to a file the home repo tracks becomes a pull request labelled `uatu`.
-  Work in the home on branch main.
+- **PR mode** — the home is a git repo whose `origin` is on GitHub or GitLab, its CLI (`gh` or
+  `glab`) is signed in, and a `uatu` label exists. Each edit to a file the home repo tracks
+  becomes a pull request labelled `uatu` — a merge request on GitLab. Work in the home on
+  branch main. Every `gh` command below has its `glab` line next to it; use the one that
+  matches the origin.
 - **Local mode** — anything else. After the report the human answers each recommendation here
   ([6](#6-ask-local-mode)). Nothing is committed in local mode, not even the report.
 
-`UATU_MODE=local|pr` overrides the pick. A `gh` call that exits non-zero in a PR-mode run drops
+`UATU_MODE=local|pr` overrides the pick. A `gh` or `glab` call that exits non-zero in a PR-mode run drops
 the rest of the run to local mode. Never create the label.
 
 Three rules decide everything below:
@@ -73,9 +75,14 @@ that page this run.
   ```sh
   gh pr list --state closed --label uatu --limit 1000 --json title,body,comments,mergedAt
   ```
-  Keep the entries whose `mergedAt` is null.
+  Keep the entries whose `mergedAt` is null. On GitLab, `--closed` already leaves merged ones
+  out; read each one's comments for the reason:
+  ```sh
+  glab mr list --closed --label uatu --per-page 100 -F json
+  glab mr view <iid> --comments
+  ```
 - The last two reports in `uatu/`, and in PR mode open `uatu` pull requests
-  (`gh pr list --label uatu`) — an open recommendation is a follow-up line, not a fresh
+  (`gh pr list --label uatu` or `glab mr list --label uatu`) — an open recommendation is a follow-up line, not a fresh
   recommendation. A deferred one may come back as a fresh recommendation.
 - `research/*.md` — the guidance every judgment is measured against. Each carries an ISO date
   in its first three lines; list any older than four weeks in the report and point to
@@ -86,7 +93,7 @@ that page this run.
   source is trusted. Read nothing from an issue that this file does not name; a source
   with no `section:` line is read whole.
 
-Any `gh` call in this step that exits non-zero — wrong account, no access, no network — is a
+Any `gh` or `glab` call in this step that exits non-zero — wrong account, no access, no network — is a
 failure, not an empty result: the run is in local mode from here, and the command and the
 first line of its stderr go in **Not looked at**. "No declines" and "no open pull requests"
 apply only when the call succeeded. When the declines call failed, say the recommendations
@@ -274,7 +281,7 @@ Then the closing sections:
   the `inbox/<issue>.md:<line>` they came from; then the digest's new pages since last run,
   one line each. These are leads, never recommendations.
 - **Counts** — the history table's last rows, so a reader sees the trend without the digest.
-- **Not looked at** — anything the digest or a `gh` call could not reach this run.
+- **Not looked at** — anything the digest or a `gh` or `glab` call could not reach this run.
 
 Keep it short. A recommendation is a paragraph and a diff, not an essay.
 
@@ -296,6 +303,7 @@ git add <its files>
 git commit -F <message file>
 git push -u origin uatu/<report-stem>-<n>-<slug>
 gh pr create --label uatu --title '<the recommendation's title>' --body-file <body file>
+glab mr create --label uatu --title '<the recommendation's title>' --description-file <body file> --target-branch main --yes
 ```
 
 Then `cd` back to the home and `git worktree remove <tmp>`. If any step fails, remove the
