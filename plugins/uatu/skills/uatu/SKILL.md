@@ -129,6 +129,11 @@ silently stopped being tracked. The recovery is that repo's own installer — na
 `verify.sh` output, which says what to run. `~/.claude` reading **DRIFT** under `git status` is
 a CLI save or a hand edit — commit or revert it (ADR 0015); not urgent. A `T` entry is
 a detached link: urgent, as above.
+Each line under `### Skill headers` is a skill that loads with its frontmatter silently
+dropped: one recommendation per file, its fix the diff. A file under `### CLAUDE.md length`
+past the limit a `research/*.md` note sets is a recommendation to trim it.
+The first report in a calendar month adds one manual action, never run by uatu: run
+`/doctor prompt-audit` in a session.
 
 **Upstream.** Releases newer than the installed CLI, and changed doc pages. The bar is
 narrow: does it change a finding in `research/*.md`? A new hook event, a new skill
