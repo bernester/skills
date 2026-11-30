@@ -365,6 +365,26 @@ repo_count=0
   fi
   echo '```'
   echo
+  echo "### Skill headers"
+  echo
+  # validate does not follow symlinks, so it runs on each folder the skill links point into.
+  header_errors=0
+  while read -r dir; do
+    [[ -n $dir ]] || continue
+    if claude plugin validate --json "$dir" > "$TMP/validate.json" 2>/dev/null; then continue; fi
+    found=$(jq -r '.contents[]? | .file as $f | .errors[]? | "- `\($f)`: \(.message)"' "$TMP/validate.json" 2>/dev/null)
+    [[ -n $found ]] || found="- \`$dir\`: claude plugin validate failed with no error list"
+    printf '%s\n' "${found//$HOME/~}"
+    header_errors=$((header_errors + $(grep -c . <<< "$found")))
+  done < <(find "$CLAUDE_DIR/skills" -maxdepth 1 -type l -exec realpath {} \; 2>/dev/null | while read -r t; do dirname "$t"; done | sort -u)
+  ((header_errors)) || echo "Every linked skills folder passes \`claude plugin validate\`."
+  echo
+  echo "### CLAUDE.md length"
+  echo
+  for f in "$CLAUDE_DIR"/CLAUDE*.md; do
+    [[ -f $f ]] && echo "- \`${f##*/}\`: $(wc -l < "$f" | tr -d ' ') lines"
+  done
+  echo
   echo "Retention: \`cleanupPeriodDays\` = $(jq -r '.cleanupPeriodDays // "unset"' "$CLAUDE_DIR/settings.json" 2>/dev/null)."
   oldest=$(find "$PROJECTS" -name '*.jsonl' -print0 2>/dev/null | xargs -0 ls -tr 2>/dev/null | head -1)
   [[ -n $oldest ]] && echo "Oldest transcript: $(date -r "$oldest" +%F) (\`${oldest##*/}\`)."
