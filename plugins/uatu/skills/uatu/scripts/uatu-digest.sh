@@ -137,8 +137,12 @@ each_recent grep -h '"kind":"human"' | jq -r --arg cutoff "$(date -u -v-"${WINDO
   select(.type == "user" and .origin.kind == "human" and (.isSidechain | not)
     and (.timestamp // "") > $cutoff)
   | (.message.content | if type == "string" then . else map(.text // empty) | join(" ") end
+    | (if startswith("[Artifact comment sent to Claude]") then
+        [match("(?s)=== BEGIN ARTIFACT COMMENT \\S+ ===\\n(.*?)\\n=== END ARTIFACT COMMENT").captures[0].string]
+        | first // "" | gsub("(?m)^> ?"; "")
+      else . end)
     | gsub("(?s)<system-reminder>.*?</system-reminder>"; "")
-    | gsub("(?s)<(?<t>artifact-view-context|launch-selected-element|bash-stdout|bash-stderr)[^>]*>.*?</\\k<t>>"; "")
+    | gsub("(?s)<(?<t>artifact-view-context|launch-selected-element|bash-stdout|bash-stderr|widget_context_hint)[^>]*>.*?</\\k<t>>"; "")
     | gsub("<!-- reply -->\\s*(>[^\n]*\n)*"; "")
     | gsub("(?s)<command-message>.*?</command-message>"; "")
     | gsub("<command-name>(?<n>[^<]*)</command-name>\\s*(<command-args>(?<a>(?s:.)*?)</command-args>)?"; "\(.n) \(.a // "")")
