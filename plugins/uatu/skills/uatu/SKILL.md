@@ -238,7 +238,7 @@ find ~/.cache/uatu/research -name '*.md' -newer uatu/<last report>.md
 ```
 
 With no earlier report, run the sweep. Empty output: the report's Policy section is one line,
-`unchanged since <date>`. Otherwise run the sweep in one `fable` subagent that reads every target below, so it can see where two
+`unchanged since <date>`. Otherwise run the sweep in one `fable` subagent at `effort: high` that reads every target below, so it can see where two
 targets disagree (a rule in `CLAUDE.md` that the output style undoes). Findings come back with
 `file:line`.
 
