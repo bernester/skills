@@ -421,6 +421,8 @@ if ((FETCH)); then
       else
         echo "Installed \`$cli_version\` is the newest release in the changelog."
       fi
+      echo
+      echo "Newest release: \`$(head -1 "$TMP/versions.txt")\`"
     } >> "$OUT"
     cp "$TMP/CHANGELOG.md" "$CACHE/CHANGELOG.md"
   else
@@ -482,7 +484,7 @@ if ((FETCH)); then
       # grep -F would also count a note citing hooks-guide as citing hooks.
       url_re=$(sed 's/[][\.*^$()+?{}|]/\\&/g' <<< "$url")
       grep -lE "$url_re([^a-z0-9-]|\$)" "$RESEARCH"/*.md 2>/dev/null | while read -r note; do
-        echo "  Cited by: research/${note##*/} — refresh with \`/research\`" >> "$OUT"
+        echo "  Cited by: research/${note##*/}" >> "$OUT"
       done
       heads=$(diff "$cached" "$fetched" | grep -E '^[<>] #{1,4} ' | head -8)
       [[ -n $heads ]] && { echo "  Changed headings:" >> "$OUT"; sed 's/^/    /' <<< "$heads" >> "$OUT"; }

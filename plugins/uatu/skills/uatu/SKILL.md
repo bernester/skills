@@ -1,8 +1,8 @@
 ---
 name: uatu
-description: "Reports how the harness is actually used, what changed upstream in Claude Code, and whether policy still matches research/*.md, as at most seven proposed changes, each with its evidence and the exact edit; an edit lands only after the human approves it, here or by merging its pull request. Use for the weekly harness report, `/uatu <skill-dir>` to check one skill's craft, or `/uatu setup` to check the install."
+description: "Reports how the harness is actually used, what changed upstream in Claude Code, and whether policy still matches research/*.md, as research-note refreshes plus at most seven proposed changes, each with its evidence and the exact edit; an edit lands only after the human approves it, here or by merging its pull request. Use for the weekly harness report, `/uatu <skill-dir>` to check one skill's craft, or `/uatu setup` to check the install."
 disable-model-invocation: true
-allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/uatu-digest.sh *), Bash(${CLAUDE_SKILL_DIR}/scripts/uatu-setup.sh *), Bash(git log *), Bash(find *), Bash(git fetch *), Bash(git worktree add *), Bash(git worktree remove *), Bash(git add *), Bash(git commit *), Bash(git push -u origin uatu/*), Bash(gh label list *), Bash(gh pr create *), Bash(gh pr list *), Bash(glab label list *), Bash(glab mr create *), Bash(glab mr list *), Bash(glab mr view *)
+allowed-tools: Bash(${CLAUDE_SKILL_DIR}/scripts/uatu-digest.sh *), Bash(${CLAUDE_SKILL_DIR}/scripts/uatu-setup.sh *), Bash(git log *), Bash(find *), Bash(git fetch *), Bash(git worktree add *), Bash(git worktree remove *), Bash(git add *), Bash(git commit *), Bash(git push -u origin uatu/*), Bash(gh label list *), Bash(gh pr create *), Bash(gh pr list *), Bash(glab label list *), Bash(glab mr create *), Bash(glab mr list *), Bash(glab mr view *), Bash(gh pr view *), Bash(mkdir -p ~/.cache/uatu/research), Bash(cp ~/.cache/uatu/research/*), Bash(rm ~/.cache/uatu/research/*), Bash(diff -u research/*)
 ---
 
 The observer. It reads upstream Claude Code changes, how the harness is really used, and
@@ -22,7 +22,7 @@ The digest's **Mode** line names this run's mode:
   branch main. Every `gh` command below has its `glab` line next to it; use the one that
   matches the origin.
 - **Local mode** — anything else. After the report the human answers each recommendation here
-  ([6](#6-ask-local-mode)). Nothing is committed in local mode, not even the report.
+  ([7](#7-ask-local-mode)). Nothing is committed in local mode, not even the report.
 
 `UATU_MODE=local|pr` overrides the pick. A `gh` or `glab` call that exits non-zero in a PR-mode run drops
 the rest of the run to local mode. Never create the label.
@@ -81,12 +81,12 @@ that page this run.
   glab mr list --closed --label uatu --per-page 100 -F json
   glab mr view <iid> --comments
   ```
+  A closed pull request titled `refresh research/<f>` is never a decline.
 - The last two reports in `uatu/`, and in PR mode open `uatu` pull requests
   (`gh pr list --label uatu` or `glab mr list --label uatu`) — an open recommendation is a follow-up line, not a fresh
   recommendation. A deferred one may come back as a fresh recommendation.
-- `research/*.md` — the guidance every judgment is measured against. Each carries an ISO date
-  in its first three lines; list any older than four weeks in the report and point to
-  `/research` to refresh it.
+- `research/*.md` — the guidance every judgment is measured against. Their staleness is
+  step 3's.
 - `uatu/history.tsv` — three rows or more make a trend; fewer make a number. Rows before
   schema 4 count one product's setup, not every linked repo.
 - `uatu/sources.md` — which sections of a dropped issue count as tips, and why the
@@ -103,7 +103,53 @@ Convert every inbox file the digest marks **to convert** before judging: a `.pdf
 `.url` (one URL per file) with WebFetch, each into the `.md` the digest names. Then judge it as
 **new**.
 
-## 3. Judge
+## 3. Refresh research notes
+
+A note whose sources moved is redrafted before anything is judged against it. The draft of
+`research/<f>.md` is `~/.cache/uatu/research/<f>.md`; beside it, `<f>.state` holds up to two lines:
+
+```
+checked: <version> <date>
+pr: <url>
+```
+
+First settle what the human already answered. A `pr:` whose pull request is merged or closed
+deletes the draft and the `pr:` line and keeps `checked:`, so the note does not fire again at
+once; one still open skips the note this run.
+
+```sh
+gh pr view <url> --json state
+glab mr view <url> -F json
+```
+
+A note newer than its draft (`find research/<f>.md -newer ~/.cache/uatu/research/<f>.md`
+prints it) was refreshed by hand: delete the draft.
+
+Then a note is refreshed when any of these holds:
+
+- the digest has a `Cited by: research/<f>.md` line;
+- the digest's `Newest release` is above the later of the version in the note's first three
+  lines (its draft's, when one exists) and `checked:`'s version — with neither, it holds;
+- the later of that header's date and `checked:`'s date is more than four weeks old.
+
+`mkdir -p ~/.cache/uatu/research`, then start one `opus` subagent per refreshed note, in
+parallel, from its draft when one exists. Brief it with the note, the trigger — the diff files
+the `Cited by:` lines name, the changelog entries above the later of the note's version and `checked:`'s in
+`~/.cache/uatu/CHANGELOG.md`, or, for age alone, the note's own cited pages to re-read — and
+these rules:
+
+- First decide whether the change touches a claim the note makes. If not, write no draft and
+  leave an existing one as it is.
+- Keep the H1 and the note's own date convention; update its checked-through line.
+- Cite every claim inline.
+- Keep the note's unverified section under its own heading.
+
+Either way, write `checked: <Newest release> <today>` to the state file. No `Newest release` line (the changelog fetch failed) means skip this step and say so.
+
+## 4. Judge
+
+From here on, a research note means its draft when one exists. A finding that rests on a draft
+cites `refresh <f>`, not `research/<f>.md:<line>`.
 
 Coverage is **reported, not asserted**. The transcript store spans two dozen CLI
 versions and two spellings of `sessionId`; a field missing from some records is a fact for
@@ -142,8 +188,7 @@ that no longer exists — take the IDs from the digest's "Model IDs named" list 
 against the current IDs in the `claude-api` skill (load it with the Skill tool); never infer
 current IDs from the changelog or docs. If `claude-api` does not load, say so and draw no
 model-ID conclusion. "47 releases happened" is not a recommendation. A changed page with a
-`Cited by:` line meets the bar as "refresh `research/<f>.md`", ranked above a note that is
-only old.
+`Cited by:` line feeds step 3, never a recommendation.
 
 **Retention.** `cleanupPeriodDays` and the oldest surviving transcript. The history file is
 what makes the trend outlive the sweep; if a column has gone flat because data expired,
@@ -186,6 +231,12 @@ When the home is not a git repo, compare file times instead:
 find research <the targets listed below> -newer uatu/<last report>.md
 ```
 
+Run it too when a draft is newer than the last report:
+
+```sh
+find ~/.cache/uatu/research -name '*.md' -newer uatu/<last report>.md
+```
+
 With no earlier report, run the sweep. Empty output: the report's Policy section is one line,
 `unchanged since <date>`. Otherwise run the sweep in one `fable` subagent that reads every target below, so it can see where two
 targets disagree (a rule in `CLAUDE.md` that the output style undoes). Findings come back with
@@ -198,8 +249,9 @@ targets disagree (a rule in `CLAUDE.md` that the output style undoes). Findings 
 - `skills.txt`
 - every authored skill (Skill-craft below)
 
-Every finding cites `research/<file>.md:<line>`. If no `research/` file bears on a topic,
-stay silent on it — do not reason from your own knowledge of what Anthropic recommends.
+Every finding cites `research/<file>.md:<line>`, or `refresh <file>` when it rests on a draft.
+If no `research/` file bears on a topic, stay silent on it — do not reason from your own
+knowledge of what Anthropic recommends.
 **Skip claims the research file marks unverified** — anything under an "Unverified / could
 not confirm" heading, or hedged inline. Do not report them, do not list them.
 
@@ -252,12 +304,18 @@ skill-craft  skills/<name>
   judgement: none
 ```
 
-## 4. Write the report
+## 5. Write the report
 
 `uatu/YYYY-MM-DD.md`. Under the title, copy the digest's **Mode** line and, if present, its
-uatu 0.2 notice line. **At most seven recommendations**, most valuable first. Fewer
-is better, and none is a legitimate answer — a report that says "nothing to do" and shows the
-counts behind it did its job.
+uatu 0.2 notice line.
+
+With a draft in `~/.cache/uatu/research/`, `### Research refreshes` comes next, outside the
+cap below: per draft a `#### refresh <f>` with its trigger, the output of
+`diff -u research/<f>.md ~/.cache/uatu/research/<f>.md` with `$HOME` written as `~` in its header, and why the change touches a claim.
+
+Then **at most seven recommendations**, most valuable first. Fewer is better, and none is a
+legitimate answer — a report that says "nothing to do" and shows the counts behind it did its
+job.
 
 Each recommendation carries three things, and is dropped if it cannot:
 
@@ -280,7 +338,8 @@ one has not paid for its slot in a month.
 Then the closing sections:
 
 - **Policy** — the sweep's block, or its one line.
-- **Research freshness** — each `research/*.md` date and age.
+- **Research freshness** — each `research/*.md` date and age, marked `refresh waiting` when it
+  has a draft.
 - **Follow-ups** — recommendations from earlier reports that are neither done nor declined.
 - **Noted** — tips from this run's new issues that map to no edit, one line each with
   the `inbox/<issue>.md:<line>` they came from; then the digest's new pages since last run,
@@ -316,7 +375,12 @@ worktree, drop to local mode, and keep the recommendation in full. In the report
 recommendation opened as a pull request is one line with its URL. A diff into another repo, or a
 manual action, stays in full.
 
-## 5. Hand over
+A draft whose state has no `pr:` line becomes one pull request the same way, when the home
+repo tracks its note: branch `uatu/<report-stem>-refresh-<f>`, edit
+`cp ~/.cache/uatu/research/<f>.md research/<f>.md`, title `refresh research/<f>`. Write its URL
+to the state file as `pr: <url>` and add it to the refresh's entry in the report.
+
+## 6. Hand over
 
 In PR mode only, from the home:
 
@@ -325,9 +389,9 @@ git add uatu && git commit -m "uatu(<date>): <the one-line verdict>" -- uatu
 ```
 
 Commit the report, `history.tsv`, `declined.md` and the converted `inbox/*.md` only. The
-cache under `~/.cache/uatu/` is regenerable and never enters the repo. Never push main; only
-`uatu/*` branches are pushed, and they branch from `origin/main`, so local commits on main never
-reach a pull request.
+cache under `~/.cache/uatu/` never enters the repo; all of it but `research/` is regenerable.
+Never push main; only `uatu/*` branches are pushed, and they branch from `origin/main`, so local
+commits on main never reach a pull request.
 
 If any recommendation is marked **urgent** (only a detached link is urgent), fire one
 notification:
@@ -339,10 +403,18 @@ osascript -e 'display notification "<what broke>" with title "uatu"'
 Print the report's headline, the count of recommendations and each pull request's URL. In PR
 mode, stop here.
 
-## 6. Ask (local mode)
+## 7. Ask (local mode)
 
-Ask about each recommendation whose edit lies inside the home, with AskUserQuestion: one
-question per recommendation, at most four per call, each with three options.
+Ask about each refresh, then each recommendation whose edit lies inside the home, with
+AskUserQuestion: one question each, at most four per call, each with three options.
+
+For a refresh:
+
+- **Apply** — `cp ~/.cache/uatu/research/<f>.md research/<f>.md`, then `rm` the draft.
+- **Decline** — `rm` the draft. Nothing goes in `uatu/declined.md`.
+- **Defer** — the draft stays, and the next run starts from it.
+
+For a recommendation:
 
 - **Apply** — make the report's edit exactly, with the Edit tool. If it does not apply, say so;
   the recommendation is deferred.
@@ -355,14 +427,15 @@ question per recommendation, at most four per call, each with three options.
   question is a defer.
 
 With nobody to answer — a scheduled run, `claude -p`, no AskUserQuestion — ask nothing: every
-recommendation is deferred, no file is edited, no decline is written.
+refresh and recommendation is deferred, no file is edited, no decline is written.
 
 Commit nothing, even when the home is a git repo: an applied edit stays uncommitted, and the
 next digest's drift check shows it. Print what was applied, declined and deferred, then stop.
 
-## 7. When the human answers a pull request
+## 8. When the human answers a pull request
 
 A pull request is accepted by merging it, and declined by closing it with a comment that gives
 the reason. The reason is the part that matters: it is what stops the next run from
 re-proposing. A declined recommendation that never became a pull request gets one line in
-`uatu/declined.md`, as in [6](#6-ask-local-mode).
+`uatu/declined.md`, as in [7](#7-ask-local-mode). Closing a refresh pull request only drops
+its draft.

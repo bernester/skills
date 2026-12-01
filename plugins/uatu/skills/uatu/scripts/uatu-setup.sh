@@ -53,6 +53,7 @@ import_declines() { # <repo dir> <declined.md>
   fi
   while IFS=$'\t' read -r n date title why; do
     [[ -n $n ]] || continue
+    [[ $title == "refresh research/"* ]] && continue
     if on_gitlab "$1"; then mark="uatu MR !$n"; else mark="uatu PR #$n"; fi
     grep -qF "($mark)" "$2" && continue
     printf -- '- %s · %s — %s (%s)\n' "$date" "$title" "$why" "$mark" >> "$2"
