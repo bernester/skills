@@ -10,7 +10,8 @@ setup. If you are not sure, skip it.
 uatu reads upstream Claude Code changes, how your skills and settings are actually used, and
 whether your policy still matches your research notes. It comes back with at most seven
 proposed changes, each with its evidence, and changes nothing you have not approved. Its data
-lives in `~/.claude/uatu/`.
+lives in `~/.claude/uatu/`. A research note whose sources moved is redrafted first, and the
+redraft waits for your approval like any other change.
 
 It picks one of two modes on each run, and the report says which:
 

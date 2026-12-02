@@ -10,12 +10,18 @@ upstream. A repo's own product work is outside it.
 uatu never commits in it.
 
 **PR mode** — each recommendation that edits the home becomes a pull request labelled `uatu`.
-Merging accepts it; closing it declines it.
+Merging accepts it; closing it declines it, except a Refresh, whose closing only drops the draft.
+
+**Research note** — a `research/*.md` file uatu judges policy against.
+_Avoid_: research file.
+
+**Refresh** — a draft of a research note, rewritten because its sources moved, waiting for
+approval.
 
 **Recommendation** — one proposed change, with its evidence, its exact edit and why it earns its
 cost. At most seven per report.
 
 **Decline** — the human rejecting a recommendation, with a reason. A declined recommendation is
-not proposed again unless new evidence overturns the reason.
+not proposed again unless new evidence overturns the reason. Declining a Refresh records nothing.
 
-**Defer** — the human leaving a recommendation unanswered. Nothing is recorded; it may come back.
+**Defer** — the human leaving a recommendation or Refresh unanswered. Nothing is recorded; it may come back.
