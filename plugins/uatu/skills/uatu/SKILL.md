@@ -132,7 +132,7 @@ Then a note is refreshed when any of these holds:
   lines (its draft's, when one exists) and `checked:`'s version — with neither, it holds;
 - the later of that header's date and `checked:`'s date is more than four weeks old.
 
-`mkdir -p ~/.cache/uatu/research`, then start one `opus` subagent per refreshed note, in
+`mkdir -p ~/.cache/uatu/research`, then start one `opus` subagent at `effort: high` per refreshed note, in
 parallel, from its draft when one exists. Brief it with the note, the trigger — the diff files
 the `Cited by:` lines name, the changelog entries above the later of the note's version and `checked:`'s in
 `~/.cache/uatu/CHANGELOG.md`, or, for age alone, the note's own cited pages to re-read — and
