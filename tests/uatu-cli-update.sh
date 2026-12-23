@@ -19,6 +19,7 @@ case $1 in
   --version) echo "$(cat "$STUB/version") (Claude Code)" ;;
   update)
     echo "claude $*" >> "$STUB/calls"
+    [ -z "$(find "$HOME/.cache/uatu/digest.md" -mmin -30 2>/dev/null)" ] || echo 'digest fresh' >> "$STUB/calls"
     if [ -n "${STUB_UPDATE_FAILS:-}" ]; then
       printf 'Checking for updates\nError: connection refused at %s/.local\ntry again\n' "$HOME"
       exit 1
@@ -63,6 +64,9 @@ run() { # case, installed version, last run's version or empty, then VAR=valueâ€
   mkdir -p "$home/.claude/uatu" "$home/.claude/projects" "$home/.agents"
   echo '{}' > "$home/.agents/.skill-lock.json"
   [ -z "$last" ] || printf 'schema\tdate\tcli\tissues_read\n4\t2026-01-01\t%s\t0\n' "$last" > "$home/.claude/uatu/history.tsv"
+  mkdir -p "$home/.cache/uatu"
+  echo 'last run' > "$home/.cache/uatu/digest.md"
+  touch -t 202601010000 "$home/.cache/uatu/digest.md"
   echo "$version" > "$tmp/version"
   : > "$tmp/calls"
   env ${env[@]+"${env[@]}"} HOME="$home" PATH="$tmp/bin:/usr/bin:/bin:/usr/sbin:/sbin" \
@@ -79,6 +83,7 @@ hasnt() {
 
 run on 2.1.342 2.1.342 UATU_UPDATE_CLI=1 CLAUDE_CODE_EXECPATH="$tmp/session-claude" --
 has on "$calls" 'claude update'
+has on "$calls" 'digest fresh'
 has on "$out" 'CLI: `2.1.342` â†’ `2.1.346`'
 has on "$out" 'This session runs on `2.1.346`'
 has on "$out" '**2 releases newer than `2.1.342`.**'

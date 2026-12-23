@@ -64,6 +64,8 @@ cli_since=${cli_since:-$cli_before}
 update_exit=
 update_error=
 if ((FETCH)) && [[ ${UATU_UPDATE_CLI:-} == 1 ]]; then
+  # A second run may read this file's age to see that one is under way; the update can take minutes.
+  touch "$OUT"
   # A file, not $(…): a child that outlives the alarm would hold the pipe open.
   perl -e 'alarm shift; exec @ARGV' 120 claude update </dev/null > "$TMP/update.log" 2>&1
   update_exit=$?
