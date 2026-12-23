@@ -9,7 +9,8 @@ setup. If you are not sure, skip it.
 
 uatu reads upstream Claude Code changes, how your skills and settings are actually used, and
 whether your policy still matches your research notes. It comes back with at most seven
-proposed changes, each with its evidence, and changes nothing you have not approved. Its data
+proposed changes, each with its evidence, and changes nothing you have not approved. The one
+exception is opt-in: with `UATU_UPDATE_CLI=1` it updates the Claude CLI by itself. Its data
 lives in `~/.claude/uatu/`. A research note whose sources moved is redrafted first, and the
 redraft waits for your approval like any other change.
 
@@ -50,6 +51,14 @@ Optional variables:
 - `UATU_LESSONS` — a markdown file of `## ` entries; an entry is open when it contains
   `**open**` or `**open, …**`.
 - `UATU_PAPERCUTS` — one line per papercut, `YYYY-MM-DD · symptom · fix · repo`.
+- `UATU_UPDATE_CLI` — set to `1`, each run that fetches (no `--no-fetch`) does two more things:
+  - runs `claude update` first, without asking, with a two-minute limit. A failed update does
+    not stop the run, and the report says so. The desktop app's own copy of the CLI is not
+    touched.
+  - lists outdated third-party skills and `gh`, `glab`, `jq`, `poppler`, each with the command
+    that updates it. It updates none of them. The skills check needs `npx` and
+    `~/.agents/.skill-lock.json`, and downloads and runs the `skills` package; the tools check
+    needs Homebrew.
 
 Each log is an absolute path; unset, its channel is skipped.
 

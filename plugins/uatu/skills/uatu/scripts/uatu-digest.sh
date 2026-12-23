@@ -16,7 +16,7 @@ OUT="$CACHE/digest.md"
 HISTORY="$DATA/history.tsv"
 WINDOW=30
 FETCH=1
-SCHEMA=4
+SCHEMA=5
 
 while (($#)); do
   case $1 in
@@ -56,7 +56,26 @@ each_recent() { xargs -0 "$@" < "$recent_files" 2>/dev/null; }
 all_count=$(find "$PROJECTS" -name '*.jsonl' | wc -l | tr -d ' ')
 store_mb=$(du -sm "$PROJECTS" 2>/dev/null | cut -f1)
 
-cli_version=$(claude --version 2>/dev/null | awk '{print $1}')
+installed_cli() { claude --version 2>/dev/null | awk '{print $1}'; }
+cli_before=$(installed_cli)
+# The last run's CLI, not the installed one: after an update nothing is newer than the installed one.
+cli_since=$(awk -F'\t' 'NR > 1 {v = $3} END {print v}' "$HISTORY" 2>/dev/null)
+cli_since=${cli_since:-$cli_before}
+update_exit=
+update_error=
+if ((FETCH)) && [[ ${UATU_UPDATE_CLI:-} == 1 ]]; then
+  # A file, not $(…): a child that outlives the alarm would hold the pipe open.
+  perl -e 'alarm shift; exec @ARGV' 120 claude update </dev/null > "$TMP/update.log" 2>&1
+  update_exit=$?
+  if ((update_exit == 142)); then
+    update_error='timed out after 120 s'
+  elif ((update_exit)); then
+    update_error=$(grep -m1 Error "$TMP/update.log" || grep . "$TMP/update.log" | tail -1)
+    # \~: bash 3.2 expands a bare ~ in the replacement back to $HOME.
+    update_error=${update_error//$HOME/\~}
+  fi
+fi
+cli_version=$(installed_cli)
 
 # One row per live link: repo toplevel, target relative to it, link relative to ~/.claude.
 # A dangling link or a target outside any git repo (vendored skills) drops out here.
@@ -85,7 +104,16 @@ section() { printf '\n## %s\n\n' "$1" >> "$OUT"; }
     echo "- uatu 0.2 needs less setup — run \`/uatu setup\` to see what this install can drop."
     touch "$CACHE/notice-0.2"
   fi
-  echo "- CLI: \`$cli_version\` · window ${WINDOW}d"
+  if [[ -n $update_exit ]]; then
+    echo "- CLI: \`$cli_before\` → \`$cli_version\` · window ${WINDOW}d"
+    ((update_exit)) &&
+      echo "- **CLI update failed** ($update_exit: ${update_error:-no output}) — continuing on \`$cli_version\`."
+  else
+    echo "- CLI: \`$cli_version\` · window ${WINDOW}d"
+  fi
+  if [[ -x ${CLAUDE_CODE_EXECPATH:-} ]]; then
+    echo "- This session runs on \`$("$CLAUDE_CODE_EXECPATH" --version 2>/dev/null | awk '{print $1}')\`"
+  fi
   echo "- Transcripts: $recent_count of $all_count files touched in the window, ${store_mb} MB total"
 } >> "$OUT"
 
@@ -399,27 +427,41 @@ repo_count=0
 section "Upstream"
 
 changelog_new=0
+listed=0
 docs_changed=0
 
 if ((FETCH)); then
   if curl -sSf -o "$TMP/CHANGELOG.md" \
       https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md 2>/dev/null; then
-    # Every released version above the one installed here.
-    awk '/^## /{v=$2; print v}' "$TMP/CHANGELOG.md" > "$TMP/versions.txt"
-    awk -v have="$cli_version" '$0 == have {exit} {print}' "$TMP/versions.txt" > "$TMP/newer.txt"
-    changelog_new=$(wc -l < "$TMP/newer.txt" | tr -d ' ')
+    # Compared number by number: the changelog skips version numbers.
+    newer='function newer(a, b,  x, y, i) {
+      split(a, x, "."); split(b, y, ".")
+      for (i = 1; i <= 3; i++) if (x[i] + 0 != y[i] + 0) return x[i] + 0 > y[i] + 0
+      return 0
+    }'
+    awk '/^## /{print $2}' "$TMP/CHANGELOG.md" > "$TMP/versions.txt"
+    count_newer() { awk -v have="$1" "$newer"' newer($0, have) {n++} END {print n + 0}' "$TMP/versions.txt"; }
+    changelog_new=$(count_newer "$cli_since")
+    listed=1
 
     {
       if ((changelog_new)); then
-        echo "**$changelog_new releases newer than \`$cli_version\`.** Their entries:"
+        echo "**$changelog_new releases newer than \`$cli_since\`.** Their entries:"
         echo
-        awk -v stop="$cli_version" '/^## /{v = $2; if (v == stop) exit} {print}' "$TMP/CHANGELOG.md" \
+        awk -v have="$cli_since" "$newer"' /^## /{p = newer($2, have)} p' "$TMP/CHANGELOG.md" \
           > "$TMP/newer-entries.md"
         new_lines=$(wc -l < "$TMP/newer-entries.md" | tr -d ' ')
         sed 's/^/  /' "$TMP/newer-entries.md" | head -400
-        ((new_lines > 400)) && echo "  … $((new_lines - 400)) further lines withheld; read \`$CACHE/CHANGELOG.md\` down to \`## $cli_version\`."
+        ((new_lines > 400)) && echo "  … $((new_lines - 400)) further lines withheld; read \`$CACHE/CHANGELOG.md\` for every release above \`$cli_since\`."
       else
-        echo "Installed \`$cli_version\` is the newest release in the changelog."
+        echo "No release in the changelog is newer than \`$cli_since\`."
+      fi
+      if [[ ${UATU_UPDATE_CLI:-} != 1 && -n $cli_version ]]; then
+        behind=$(count_newer "$cli_version")
+        if ((behind)); then
+          echo
+          echo "The installed CLI \`$cli_version\` is $behind releases behind — \`claude update\`."
+        fi
       fi
       echo
       echo "Newest release: \`$(head -1 "$TMP/versions.txt")\`"
@@ -552,6 +594,46 @@ fi
   if [[ -n $ids ]]; then sed -E 's/^([^:]+:[0-9]+):(.*)$/- \1: \2/' <<< "$ids" | sort -u; else echo "- none"; fi
 } >> "$OUT"
 
+# ---------------------------------------------------------------- dependencies
+
+# Reported, never updated: third-party skills are instructions and change only after review.
+if ((FETCH)) && [[ ${UATU_UPDATE_CLI:-} == 1 ]]; then
+  section "Dependencies"
+  {
+    if [[ -f $HOME/.agents/.skill-lock.json ]] && command -v npx > /dev/null; then
+      # `skills check` exits 1 when a skill is outdated, so the JSON is the verdict.
+      DO_NOT_TRACK=1 perl -e 'alarm shift; exec @ARGV' 60 npx -y skills check -g --json \
+        </dev/null > "$TMP/skills.json" 2>/dev/null
+      if jq -e 'type == "array"' "$TMP/skills.json" > /dev/null 2>&1; then
+        outdated=$(jq -r '.[] | select(.status == "outdated") | "- skill `\(.name)` is outdated — `npx skills update -g \(.name)`"' "$TMP/skills.json")
+        echo "${outdated:-Third-party skills: none outdated.}"
+      else
+        echo "Third-party skills: check failed."
+      fi
+    else
+      echo "Third-party skills: not checked — needs \`~/.agents/.skill-lock.json\` and \`npx\`."
+    fi
+    if command -v brew > /dev/null; then
+      # `brew outdated` errors on a formula that is not installed.
+      installed=$(brew list --versions gh glab jq poppler 2>/dev/null | awk '{print $1}')
+      if [[ -z $installed ]]; then
+        echo "Tools: none of \`gh glab jq poppler\` installed through Homebrew."
+      else
+        # $installed is split into one argument per formula.
+        perl -e 'alarm shift; exec @ARGV' 60 brew outdated --json=v2 $installed </dev/null > "$TMP/brew.json" 2>/dev/null
+        if jq -e '.formulae' "$TMP/brew.json" > /dev/null 2>&1; then
+          outdated=$(jq -r '.formulae[] | "- tool `\(.name)` is outdated — `brew upgrade \(.name)`"' "$TMP/brew.json")
+          echo "${outdated:-Tools: none outdated.}"
+        else
+          echo "Tools: check failed."
+        fi
+      fi
+    else
+      echo "Tools: not checked — no Homebrew."
+    fi
+  } >> "$OUT"
+fi
+
 # ---------------------------------------------------------------- sources
 
 section "Sources"
@@ -613,8 +695,11 @@ if [[ ! -f $HISTORY ]]; then
   printf 'schema\tdate\tcli\tprompts_all\tprompts_window\ttranscripts_window\ttranscripts_all\tstore_mb\ttool_errors\tcorrections\trepeats\tsetup_commits\tverify\tchangelog_new\tdocs_changed\tissues_read\n' > "$HISTORY"
 fi
 grep -q 'issues_read' "$HISTORY" || sed -i '' '1s/$/\tissues_read/' "$HISTORY"
+# A run that listed no releases keeps the old baseline, so the next one still lists them.
+cli_row=$cli_since
+((listed)) && cli_row=$cli_version
 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-  "$SCHEMA" "$TODAY" "$cli_version" "${hist_total:-0}" "$prompts_window" \
+  "$SCHEMA" "$TODAY" "$cli_row" "${hist_total:-0}" "$prompts_window" \
   "$recent_count" "$all_count" "${store_mb:-0}" "$error_total" "$corr_count" \
   "$repeat_count" "$setup_commits" "$verify_status" "$changelog_new" "$docs_changed" \
   "$issues_read" >> "$HISTORY"
