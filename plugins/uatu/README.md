@@ -13,6 +13,12 @@ proposed changes, each with its evidence, and changes nothing you have not appro
 lives in `~/.claude/uatu/`. A research note whose sources moved is redrafted first, and the
 redraft waits for your approval like any other change.
 
+Before the proposed changes reach you, a fresh agent judges them: is the problem real, is this
+the best fix, is there a simpler one. Each shows its verdict and the best alternative that lost;
+one it rejects opens no pull request and keeps one line in the report. A run with proposals
+therefore costs one more strong (`fable`) agent. If it fails twice, they go out marked
+`no second opinion`.
+
 It picks one of two modes on each run, and the report says which:
 
 - **Local mode**, the default. After the report, you answer each change: apply it, decline it
