@@ -357,12 +357,13 @@ Then, per verdict:
 - **proceed-with-changes** — apply the findings you agree with, and give a reason for each you
   reject.
 - **rethink** — it is always held back: no second round, no replacement, no pull request.
-- **No verdict** — run the reviewer once more for those, then send each still without one out
-  marked `no second opinion`.
+- **No verdict** — cut the file down to those, keeping their numbers, run the reviewer once
+  more, then send each still without one out marked `no second opinion`.
 
 Each recommendation that goes out ends with a **Second opinion.** part: verdict, confidence, the
-best alternative and why it lost, then any rejected findings with your reasons. The public-repo
-rule above applies, so write it in your own words.
+best alternative and why it lost, then every finding you did not apply: a `proceed` one as it
+stands, a rejected one with your reason. The public-repo rule above applies, so write it in your
+own words.
 
 ### The rest of the report
 
