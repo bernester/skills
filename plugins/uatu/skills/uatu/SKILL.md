@@ -62,6 +62,7 @@ Writes `~/.cache/uatu/digest.md` and appends one row to `uatu/history.tsv`. With
 digest skips the git-based signals and says so.
 The cache sits outside the checkout so a run from a worktree still has last week's doc baselines.
 Costs no tokens. Read the digest file; do not re-derive its numbers by hand.
+Give the Bash call a 600000 ms timeout.
 
 If a section reads `fetch failed`, say so in the report and draw no upstream conclusion from
 that page this run.
@@ -88,7 +89,10 @@ that page this run.
 - `research/*.md` — the guidance every judgment is measured against. Their staleness is
   step 3's.
 - `uatu/history.tsv` — three rows or more make a trend; fewer make a number. Rows before
-  schema 4 count one product's setup, not every linked repo.
+  schema 4 count one product's setup, not every linked repo. In rows before schema 5,
+  `changelog_new` counts releases above the installed CLI, not above the last run's.
+  `cli` is the last CLI whose releases were listed, so a run that could not read the changelog
+  repeats the previous value.
 - `uatu/sources.md` — which sections of a dropped issue count as tips, and why the
   source is trusted. Read nothing from an issue that this file does not name; a source
   with no `section:` line is read whole.
@@ -181,7 +185,8 @@ past the limit a `research/*.md` note sets is a recommendation to trim it.
 The first report in a calendar month adds one manual action, never run by uatu: run
 `/doctor prompt-audit` in a session.
 
-**Upstream.** Releases newer than the installed CLI, and changed doc pages. The bar is
+**Upstream.** Releases newer than the last run's CLI, and changed doc pages. A finding
+that needs a newer version than the digest's `This session runs on` line says so. The bar is
 narrow: does it change a finding in `research/*.md`? A new hook event, a new skill
 frontmatter field, a scheduling feature that reaches `~/.claude`, a model ID a skill names
 that no longer exists — take the IDs from the digest's "Model IDs named" list and check them
@@ -307,7 +312,8 @@ skill-craft  skills/<name>
 ## 5. Write the report
 
 `uatu/YYYY-MM-DD.md`. Under the title, copy the digest's **Mode** line and, if present, its
-uatu 0.2 notice line.
+uatu 0.2 notice line. Then copy its CLI lines: `CLI:`, and where present `CLI update failed`,
+`This session runs on` and `The installed CLI … behind`.
 
 With a draft in `~/.cache/uatu/research/`, `### Research refreshes` comes next, outside the
 cap below: per draft a `#### refresh <f>` with its trigger, the output of
@@ -344,6 +350,7 @@ Then the closing sections:
 - **Noted** — tips from this run's new issues that map to no edit, one line each with
   the `inbox/<issue>.md:<line>` they came from; then the digest's new pages since last run,
   one line each. These are leads, never recommendations.
+- **Dependencies** — when the digest has the section, its lines. Never recommendations.
 - **Counts** — the history table's last rows, so a reader sees the trend without the digest.
 - **Not looked at** — anything the digest or a `gh` or `glab` call could not reach this run.
 
