@@ -29,7 +29,7 @@ It picks one of two modes on each run, and the report says which:
   on GitLab) labelled `uatu`; merge it to accept, close it with a reason to decline. uatu
   never merges.
 
-A declined change is not proposed again. Terms: [GLOSSARY.md](GLOSSARY.md).
+A declined change is not proposed again. Terms: [GLOSSARY.md](skills/uatu/GLOSSARY.md).
 
 ## Example
 

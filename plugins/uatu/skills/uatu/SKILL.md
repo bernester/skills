@@ -10,7 +10,7 @@ policy against the research, and comes back with recommendations the human can v
 
 Every `uatu/`, `research/` and policy path below is relative to the **UATU home**: `$UATU_HOME`
 if set, else `~/.claude`. The digest creates `uatu/declined.md`, `uatu/sources.md` and
-`research/` there when absent. Terms: [GLOSSARY.md](../../GLOSSARY.md).
+`research/` there when absent. Terms: [GLOSSARY.md](GLOSSARY.md).
 `UATU_LESSONS` and `UATU_PAPERCUTS` name two optional logs; unset, the digest says so and
 that channel is skipped.
 
@@ -62,7 +62,8 @@ Writes `~/.cache/uatu/digest.md` and appends one row to `uatu/history.tsv`. With
 digest skips the git-based signals and says so.
 The cache sits outside the checkout so a run from a worktree still has last week's doc baselines.
 Costs no tokens. Read the digest file; do not re-derive its numbers by hand.
-Give the Bash call a 600000 ms timeout.
+Start it with `run_in_background` and wait for its completion notice: it can take over ten minutes,
+and a foreground call is stopped at ten.
 
 If a section reads `fetch failed`, say so in the report and draw no upstream conclusion from
 that page this run.
@@ -236,6 +237,13 @@ When the home is not a git repo, compare file times instead:
 
 ```sh
 find research <the targets listed below> -newer uatu/<last report>.md
+```
+
+Neither command sees an authored skill: its files live in the repo its link points into. Run
+the sweep too when this prints a file of one:
+
+```sh
+find -L skills -name '*.md' -newer uatu/<last report>.md -not -path 'skills/.*' -not -path 'skills/synced/*'
 ```
 
 Run it too when a draft is newer than the last report:
