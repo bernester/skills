@@ -21,6 +21,12 @@ approval.
 **Recommendation** — one proposed change, with its evidence, its exact edit and why it earns its
 cost. At most seven per report.
 
+**Second opinion** — a fresh agent's verdict on a Recommendation before it goes out: proceed,
+proceed-with-changes or rethink, with its confidence and the best alternative that lost.
+
+**Held back** — a Recommendation judged rethink. It opens no pull request and keeps one line in
+the report. Not a Decline: it may return with new evidence or a different fix.
+
 **Decline** — the human rejecting a recommendation, with a reason. A declined recommendation is
 not proposed again unless new evidence overturns the reason. Declining a Refresh records nothing.
 

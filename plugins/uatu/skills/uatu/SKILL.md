@@ -85,7 +85,9 @@ that page this run.
   A closed pull request titled `refresh research/<f>` is never a decline.
 - The last two reports in `uatu/`, and in PR mode open `uatu` pull requests
   (`gh pr list --label uatu` or `glab mr list --label uatu`) — an open recommendation is a follow-up line, not a fresh
-  recommendation. A deferred one may come back as a fresh recommendation.
+  recommendation. A deferred one may come back as a fresh recommendation. A **Held back** line
+  in those reports is not a decline: that suggestion returns only with new evidence or a
+  different fix.
 - `research/*.md` — the guidance every judgment is measured against. Their staleness is
   step 3's.
 - `uatu/history.tsv` — three rows or more make a trend; fewer make a number. Rows before
@@ -339,7 +341,37 @@ rm ~/.claude/skills/rubberduck
 
 **Why it earns its cost.** Every installed skill is a name the human has to remember. This
 one has not paid for its slot in a month.
+
+**Second opinion.** proceed, High confidence. Best alternative: keep it for another month — it
+loses, nothing suggests a use is coming.
 ~~~
+
+### Second opinion
+
+With at least one recommendation, a fresh agent judges them all before the report is written.
+Manual ones and edits to other repos are included; refreshes and the monthly
+`/doctor prompt-audit` reminder are not.
+
+Write them, numbered, as drafted and with nothing on how they were found, to
+`~/.cache/uatu/recommendations.md`. Its first line says where the UATU home, the digest and the
+drafts that `refresh <f>` cites are. Start one `fable` subagent at `effort: high`, told to
+follow `${CLAUDE_SKILL_DIR}/reviewer.md` for that file.
+
+Then, per verdict:
+
+- **proceed** — it goes out as written.
+- **proceed-with-changes** — apply the findings you agree with, and give a reason for each you
+  reject.
+- **rethink** — it is always held back: no second round, no replacement, no pull request.
+- **No verdict** — cut the file down to those, keeping their numbers, run the reviewer once
+  more, then send each still without one out marked `no second opinion`.
+
+Each recommendation that goes out ends with a **Second opinion.** part: verdict, confidence, the
+best alternative and why it lost, then every finding you did not apply: a `proceed` one as it
+stands, a rejected one with your reason. The public-repo rule above applies, so write it in your
+own words.
+
+### The rest of the report
 
 Then the closing sections:
 
@@ -347,6 +379,9 @@ Then the closing sections:
 - **Research freshness** — each `research/*.md` date and age, marked `refresh waiting` when it
   has a draft.
 - **Follow-ups** — recommendations from earlier reports that are neither done nor declined.
+  Held back ones are left out.
+- **Held back** — one line per rethink: the suggestion, the reviewer's reason, and your
+  objection if you have one.
 - **Noted** — tips from this run's new issues that map to no edit, one line each with
   the `inbox/<issue>.md:<line>` they came from; then the digest's new pages since last run,
   one line each. These are leads, never recommendations.
@@ -366,7 +401,7 @@ git worktree add -b uatu/<report-stem>-<n>-<slug> <tmp> origin/main
 
 `<report-stem>` is the report's file name without `.md`, so a same-day rerun cannot collide.
 Then `cd <tmp>` as its own call, make the recommendation's edit there with the Edit tool, and
-write the commit message and the PR body (Evidence and Why) to files in `<tmp>` with the Write
+write the commit message and the PR body (Evidence, Why and Second opinion) to files in `<tmp>` with the Write
 tool — model prose never goes inside shell quotes. The title is single-quoted:
 
 ```sh
@@ -379,8 +414,8 @@ glab mr create --label uatu --title '<the recommendation's title>' --description
 
 Then `cd` back to the home and `git worktree remove <tmp>`. If any step fails, remove the
 worktree, drop to local mode, and keep the recommendation in full. In the report, a
-recommendation opened as a pull request is one line with its URL. A diff into another repo, or a
-manual action, stays in full.
+recommendation opened as a pull request is one line with its URL, verdict and confidence. A diff
+into another repo, or a manual action, stays in full.
 
 A draft whose state has no `pr:` line becomes one pull request the same way, when the home
 repo tracks its note: branch `uatu/<report-stem>-refresh-<f>`, edit
@@ -400,20 +435,21 @@ cache under `~/.cache/uatu/` never enters the repo; all of it but `research/` is
 Never push main; only `uatu/*` branches are pushed, and they branch from `origin/main`, so local
 commits on main never reach a pull request.
 
-If any recommendation is marked **urgent** (only a detached link is urgent), fire one
-notification:
+If any recommendation, held back ones included, is marked **urgent** (only a detached link is
+urgent), fire one notification:
 
 ```sh
 osascript -e 'display notification "<what broke>" with title "uatu"'
 ```
 
-Print the report's headline, the count of recommendations and each pull request's URL. In PR
-mode, stop here.
+Print the report's headline, the count of recommendations and of held back ones, and each pull
+request's URL. In PR mode, stop here.
 
 ## 7. Ask (local mode)
 
 Ask about each refresh, then each recommendation whose edit lies inside the home, with
-AskUserQuestion: one question each, at most four per call, each with three options.
+AskUserQuestion: one question each, at most four per call, each with three options. A
+recommendation's question includes its second opinion; ask nothing about held back ones.
 
 For a refresh:
 
