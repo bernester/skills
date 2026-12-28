@@ -230,34 +230,22 @@ against the guidance in `research/*.md`.
 Run the sweep only when `research/` or a policy file changed since the last report:
 
 ```sh
-git log --oneline --since="<last report's date>" -- research <the targets listed below>
+find -L CLAUDE*.md settings.json skills.txt research output-styles agents rules skills \
+  scheduled-tasks/uatu ~/.cache/uatu/research -type f \
+  \( -name '*.md' -o -name settings.json -o -name skills.txt \) -newer uatu/<last report>.md \
+  -not -path 'skills/.*' -not -path 'skills/synced/*'
 ```
 
-When the home is not a git repo, compare file times instead:
-
-```sh
-find research <the targets listed below> -newer uatu/<last report>.md
-```
-
-Neither command sees an authored skill: its files live in the repo its link points into. Run
-the sweep too when this prints a file of one:
-
-```sh
-find -L skills -name '*.md' -newer uatu/<last report>.md -not -path 'skills/.*' -not -path 'skills/synced/*'
-```
-
-Run it too when a draft is newer than the last report:
-
-```sh
-find ~/.cache/uatu/research -name '*.md' -newer uatu/<last report>.md
-```
+`No such file` for a path the home lacks is harmless; for the report, its name is wrong.
 
 With no earlier report, run the sweep. Empty output: the report's Policy section is one line,
 `unchanged since <date>`. Otherwise run the sweep in one `fable` subagent at `effort: high` that reads every target below, so it can see where two
 targets disagree (a rule in `CLAUDE.md` that the output style undoes). Findings come back with
 `file:line`.
 
-- `CLAUDE.md`
+- `CLAUDE*.md`
+- `rules/*.md`
+- `scheduled-tasks/uatu/SKILL.md`
 - `output-styles/*.md`
 - `agents/*.md`
 - `settings.json`
